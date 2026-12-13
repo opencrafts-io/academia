@@ -26,13 +26,29 @@ class _PostCardState extends State<PostCard> {
   final Set<(int, String)> _recordedViewPairs = {};
   double _latestVisibleFraction = 0;
 
+  /// Optimistic like/poll state for this card. Owned here rather than by a
+  /// `BlocProvider(create:)` so it can follow [PostCard.post] when the feed
+  /// replaces it (an edit, or a card reused for another post).
+  late final PostCubit _postCubit = PostCubit(widget.post);
+
   @override
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.post.id != oldWidget.post.id) {
       _recordedViewPairs.clear();
       _latestVisibleFraction = 0;
+      _postCubit.updatePost(widget.post);
+    } else if (widget.post != oldWidget.post) {
+      // Take the edit (text, a rebuilt poll) but keep the cubit's own vote
+      // state, which may be ahead of the feed's.
+      _postCubit.updatePost(_postCubit.state.withEditFrom(widget.post));
     }
+  }
+
+  @override
+  void dispose() {
+    _postCubit.close();
+    super.dispose();
   }
 
   void _handleVisibilityChanged(double visibleFraction) {
@@ -162,13 +178,7 @@ class _PostCardState extends State<PostCard> {
                   onContainerColor: colorScheme.onSecondaryContainer,
                   onTap: () {
                     Navigator.pop(context);
-                    // TODO: edit post
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Feature coming soon'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    _editPost();
                   },
                 ),
                 const Padding(
@@ -183,7 +193,7 @@ class _PostCardState extends State<PostCard> {
                   textColor: colorScheme.error,
                   onTap: () {
                     Navigator.pop(context);
-                    _showDeletePostDialog();
+                    _deletePost();
                   },
                 ),
               ],
@@ -426,39 +436,42 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
-  void _showDeletePostDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Post?'),
-        content: const Text(
-          'Are you sure you want to delete this post? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              // TODO: Implement delete post
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Feature coming soon'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  Future<void> _editPost() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final edited = await showEditPostSheet(
+      context,
+      // The cubit's copy: it carries votes the feed may not have yet, which
+      // decide whether the poll is still editable.
+      post: _postCubit.state,
+      feedBloc: context.read<FeedBloc>(),
     );
+    if (edited == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Post updated'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _deletePost() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await confirmAndDeletePost(
+      context,
+      post: widget.post,
+      feedBloc: context.read<FeedBloc>(),
+    );
+    if (!deleted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Post deleted'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -561,9 +574,8 @@ class _PostCardState extends State<PostCard> {
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: BlocProvider(
-                    // Scope PostCubit for optimistic like state
-                    create: (_) => PostCubit(widget.post),
+                  child: BlocProvider.value(
+                    value: _postCubit,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

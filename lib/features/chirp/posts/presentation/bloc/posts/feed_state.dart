@@ -47,4 +47,18 @@ sealed class FeedState with _$FeedState {
     required Post post,
     required String message,
   }) = PollVoteError;
+
+  /// Emitted once an edit is saved; [post] carries the saved text.
+  const factory FeedState.postEdited({required Post post}) = PostEdited;
+  const factory FeedState.postEditError({
+    required int postId,
+    required String message,
+  }) = PostEditError;
+
+  /// Emitted once a post is deleted on the server.
+  const factory FeedState.postDeleted({required int postId}) = PostDeleted;
+  const factory FeedState.postDeleteError({
+    required int postId,
+    required String message,
+  }) = PostDeleteError;
 }

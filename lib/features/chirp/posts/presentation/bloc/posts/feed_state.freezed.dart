@@ -56,7 +56,7 @@ extension FeedStatePatterns on FeedState {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( FeedInitial value)?  initial,TResult Function( FeedLoading value)?  loading,TResult Function( FeedPaginationLoading value)?  paginationLoading,TResult Function( FeedLoaded value)?  loaded,TResult Function( FeedPaginationError value)?  paginationError,TResult Function( FeedError value)?  error,TResult Function( PostDetailLoading value)?  postDetailLoading,TResult Function( PostDetailLoaded value)?  postDetailLoaded,TResult Function( PostDetailError value)?  postDetailError,TResult Function( PostCreating value)?  postCreating,TResult Function( PostCreated value)?  postCreated,TResult Function( PostCreateError value)?  postCreateError,TResult Function( PostLikeError value)?  postLikeError,TResult Function( PollVoteError value)?  pollVoteError,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( FeedInitial value)?  initial,TResult Function( FeedLoading value)?  loading,TResult Function( FeedPaginationLoading value)?  paginationLoading,TResult Function( FeedLoaded value)?  loaded,TResult Function( FeedPaginationError value)?  paginationError,TResult Function( FeedError value)?  error,TResult Function( PostDetailLoading value)?  postDetailLoading,TResult Function( PostDetailLoaded value)?  postDetailLoaded,TResult Function( PostDetailError value)?  postDetailError,TResult Function( PostCreating value)?  postCreating,TResult Function( PostCreated value)?  postCreated,TResult Function( PostCreateError value)?  postCreateError,TResult Function( PostLikeError value)?  postLikeError,TResult Function( PollVoteError value)?  pollVoteError,TResult Function( PostEdited value)?  postEdited,TResult Function( PostEditError value)?  postEditError,TResult Function( PostDeleted value)?  postDeleted,TResult Function( PostDeleteError value)?  postDeleteError,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case FeedInitial() when initial != null:
@@ -73,7 +73,11 @@ return postCreating(_that);case PostCreated() when postCreated != null:
 return postCreated(_that);case PostCreateError() when postCreateError != null:
 return postCreateError(_that);case PostLikeError() when postLikeError != null:
 return postLikeError(_that);case PollVoteError() when pollVoteError != null:
-return pollVoteError(_that);case _:
+return pollVoteError(_that);case PostEdited() when postEdited != null:
+return postEdited(_that);case PostEditError() when postEditError != null:
+return postEditError(_that);case PostDeleted() when postDeleted != null:
+return postDeleted(_that);case PostDeleteError() when postDeleteError != null:
+return postDeleteError(_that);case _:
   return orElse();
 
 }
@@ -91,7 +95,7 @@ return pollVoteError(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( FeedInitial value)  initial,required TResult Function( FeedLoading value)  loading,required TResult Function( FeedPaginationLoading value)  paginationLoading,required TResult Function( FeedLoaded value)  loaded,required TResult Function( FeedPaginationError value)  paginationError,required TResult Function( FeedError value)  error,required TResult Function( PostDetailLoading value)  postDetailLoading,required TResult Function( PostDetailLoaded value)  postDetailLoaded,required TResult Function( PostDetailError value)  postDetailError,required TResult Function( PostCreating value)  postCreating,required TResult Function( PostCreated value)  postCreated,required TResult Function( PostCreateError value)  postCreateError,required TResult Function( PostLikeError value)  postLikeError,required TResult Function( PollVoteError value)  pollVoteError,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( FeedInitial value)  initial,required TResult Function( FeedLoading value)  loading,required TResult Function( FeedPaginationLoading value)  paginationLoading,required TResult Function( FeedLoaded value)  loaded,required TResult Function( FeedPaginationError value)  paginationError,required TResult Function( FeedError value)  error,required TResult Function( PostDetailLoading value)  postDetailLoading,required TResult Function( PostDetailLoaded value)  postDetailLoaded,required TResult Function( PostDetailError value)  postDetailError,required TResult Function( PostCreating value)  postCreating,required TResult Function( PostCreated value)  postCreated,required TResult Function( PostCreateError value)  postCreateError,required TResult Function( PostLikeError value)  postLikeError,required TResult Function( PollVoteError value)  pollVoteError,required TResult Function( PostEdited value)  postEdited,required TResult Function( PostEditError value)  postEditError,required TResult Function( PostDeleted value)  postDeleted,required TResult Function( PostDeleteError value)  postDeleteError,}){
 final _that = this;
 switch (_that) {
 case FeedInitial():
@@ -108,7 +112,11 @@ return postCreating(_that);case PostCreated():
 return postCreated(_that);case PostCreateError():
 return postCreateError(_that);case PostLikeError():
 return postLikeError(_that);case PollVoteError():
-return pollVoteError(_that);}
+return pollVoteError(_that);case PostEdited():
+return postEdited(_that);case PostEditError():
+return postEditError(_that);case PostDeleted():
+return postDeleted(_that);case PostDeleteError():
+return postDeleteError(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -122,7 +130,7 @@ return pollVoteError(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( FeedInitial value)?  initial,TResult? Function( FeedLoading value)?  loading,TResult? Function( FeedPaginationLoading value)?  paginationLoading,TResult? Function( FeedLoaded value)?  loaded,TResult? Function( FeedPaginationError value)?  paginationError,TResult? Function( FeedError value)?  error,TResult? Function( PostDetailLoading value)?  postDetailLoading,TResult? Function( PostDetailLoaded value)?  postDetailLoaded,TResult? Function( PostDetailError value)?  postDetailError,TResult? Function( PostCreating value)?  postCreating,TResult? Function( PostCreated value)?  postCreated,TResult? Function( PostCreateError value)?  postCreateError,TResult? Function( PostLikeError value)?  postLikeError,TResult? Function( PollVoteError value)?  pollVoteError,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( FeedInitial value)?  initial,TResult? Function( FeedLoading value)?  loading,TResult? Function( FeedPaginationLoading value)?  paginationLoading,TResult? Function( FeedLoaded value)?  loaded,TResult? Function( FeedPaginationError value)?  paginationError,TResult? Function( FeedError value)?  error,TResult? Function( PostDetailLoading value)?  postDetailLoading,TResult? Function( PostDetailLoaded value)?  postDetailLoaded,TResult? Function( PostDetailError value)?  postDetailError,TResult? Function( PostCreating value)?  postCreating,TResult? Function( PostCreated value)?  postCreated,TResult? Function( PostCreateError value)?  postCreateError,TResult? Function( PostLikeError value)?  postLikeError,TResult? Function( PollVoteError value)?  pollVoteError,TResult? Function( PostEdited value)?  postEdited,TResult? Function( PostEditError value)?  postEditError,TResult? Function( PostDeleted value)?  postDeleted,TResult? Function( PostDeleteError value)?  postDeleteError,}){
 final _that = this;
 switch (_that) {
 case FeedInitial() when initial != null:
@@ -139,7 +147,11 @@ return postCreating(_that);case PostCreated() when postCreated != null:
 return postCreated(_that);case PostCreateError() when postCreateError != null:
 return postCreateError(_that);case PostLikeError() when postLikeError != null:
 return postLikeError(_that);case PollVoteError() when pollVoteError != null:
-return pollVoteError(_that);case _:
+return pollVoteError(_that);case PostEdited() when postEdited != null:
+return postEdited(_that);case PostEditError() when postEditError != null:
+return postEditError(_that);case PostDeleted() when postDeleted != null:
+return postDeleted(_that);case PostDeleteError() when postDeleteError != null:
+return postDeleteError(_that);case _:
   return null;
 
 }
@@ -156,7 +168,7 @@ return pollVoteError(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( List<Post> existingPosts,  bool hasMore)?  paginationLoading,TResult Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)?  loaded,TResult Function( List<Post> existingPosts,  String message,  bool hasMore)?  paginationError,TResult Function( String message)?  error,TResult Function()?  postDetailLoading,TResult Function( Post post)?  postDetailLoaded,TResult Function( String message)?  postDetailError,TResult Function()?  postCreating,TResult Function( List<Post> posts)?  postCreated,TResult Function( String message)?  postCreateError,TResult Function( Post post,  String message)?  postLikeError,TResult Function( Post post,  String message)?  pollVoteError,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( List<Post> existingPosts,  bool hasMore)?  paginationLoading,TResult Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)?  loaded,TResult Function( List<Post> existingPosts,  String message,  bool hasMore)?  paginationError,TResult Function( String message)?  error,TResult Function()?  postDetailLoading,TResult Function( Post post)?  postDetailLoaded,TResult Function( String message)?  postDetailError,TResult Function()?  postCreating,TResult Function( List<Post> posts)?  postCreated,TResult Function( String message)?  postCreateError,TResult Function( Post post,  String message)?  postLikeError,TResult Function( Post post,  String message)?  pollVoteError,TResult Function( Post post)?  postEdited,TResult Function( int postId,  String message)?  postEditError,TResult Function( int postId)?  postDeleted,TResult Function( int postId,  String message)?  postDeleteError,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case FeedInitial() when initial != null:
 return initial();case FeedLoading() when loading != null:
@@ -172,7 +184,11 @@ return postCreating();case PostCreated() when postCreated != null:
 return postCreated(_that.posts);case PostCreateError() when postCreateError != null:
 return postCreateError(_that.message);case PostLikeError() when postLikeError != null:
 return postLikeError(_that.post,_that.message);case PollVoteError() when pollVoteError != null:
-return pollVoteError(_that.post,_that.message);case _:
+return pollVoteError(_that.post,_that.message);case PostEdited() when postEdited != null:
+return postEdited(_that.post);case PostEditError() when postEditError != null:
+return postEditError(_that.postId,_that.message);case PostDeleted() when postDeleted != null:
+return postDeleted(_that.postId);case PostDeleteError() when postDeleteError != null:
+return postDeleteError(_that.postId,_that.message);case _:
   return orElse();
 
 }
@@ -190,7 +206,7 @@ return pollVoteError(_that.post,_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( List<Post> existingPosts,  bool hasMore)  paginationLoading,required TResult Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)  loaded,required TResult Function( List<Post> existingPosts,  String message,  bool hasMore)  paginationError,required TResult Function( String message)  error,required TResult Function()  postDetailLoading,required TResult Function( Post post)  postDetailLoaded,required TResult Function( String message)  postDetailError,required TResult Function()  postCreating,required TResult Function( List<Post> posts)  postCreated,required TResult Function( String message)  postCreateError,required TResult Function( Post post,  String message)  postLikeError,required TResult Function( Post post,  String message)  pollVoteError,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( List<Post> existingPosts,  bool hasMore)  paginationLoading,required TResult Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)  loaded,required TResult Function( List<Post> existingPosts,  String message,  bool hasMore)  paginationError,required TResult Function( String message)  error,required TResult Function()  postDetailLoading,required TResult Function( Post post)  postDetailLoaded,required TResult Function( String message)  postDetailError,required TResult Function()  postCreating,required TResult Function( List<Post> posts)  postCreated,required TResult Function( String message)  postCreateError,required TResult Function( Post post,  String message)  postLikeError,required TResult Function( Post post,  String message)  pollVoteError,required TResult Function( Post post)  postEdited,required TResult Function( int postId,  String message)  postEditError,required TResult Function( int postId)  postDeleted,required TResult Function( int postId,  String message)  postDeleteError,}) {final _that = this;
 switch (_that) {
 case FeedInitial():
 return initial();case FeedLoading():
@@ -206,7 +222,11 @@ return postCreating();case PostCreated():
 return postCreated(_that.posts);case PostCreateError():
 return postCreateError(_that.message);case PostLikeError():
 return postLikeError(_that.post,_that.message);case PollVoteError():
-return pollVoteError(_that.post,_that.message);}
+return pollVoteError(_that.post,_that.message);case PostEdited():
+return postEdited(_that.post);case PostEditError():
+return postEditError(_that.postId,_that.message);case PostDeleted():
+return postDeleted(_that.postId);case PostDeleteError():
+return postDeleteError(_that.postId,_that.message);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -220,7 +240,7 @@ return pollVoteError(_that.post,_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( List<Post> existingPosts,  bool hasMore)?  paginationLoading,TResult? Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)?  loaded,TResult? Function( List<Post> existingPosts,  String message,  bool hasMore)?  paginationError,TResult? Function( String message)?  error,TResult? Function()?  postDetailLoading,TResult? Function( Post post)?  postDetailLoaded,TResult? Function( String message)?  postDetailError,TResult? Function()?  postCreating,TResult? Function( List<Post> posts)?  postCreated,TResult? Function( String message)?  postCreateError,TResult? Function( Post post,  String message)?  postLikeError,TResult? Function( Post post,  String message)?  pollVoteError,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( List<Post> existingPosts,  bool hasMore)?  paginationLoading,TResult? Function( List<Post> posts,  String? next,  String? previous,  int count,  bool hasMore)?  loaded,TResult? Function( List<Post> existingPosts,  String message,  bool hasMore)?  paginationError,TResult? Function( String message)?  error,TResult? Function()?  postDetailLoading,TResult? Function( Post post)?  postDetailLoaded,TResult? Function( String message)?  postDetailError,TResult? Function()?  postCreating,TResult? Function( List<Post> posts)?  postCreated,TResult? Function( String message)?  postCreateError,TResult? Function( Post post,  String message)?  postLikeError,TResult? Function( Post post,  String message)?  pollVoteError,TResult? Function( Post post)?  postEdited,TResult? Function( int postId,  String message)?  postEditError,TResult? Function( int postId)?  postDeleted,TResult? Function( int postId,  String message)?  postDeleteError,}) {final _that = this;
 switch (_that) {
 case FeedInitial() when initial != null:
 return initial();case FeedLoading() when loading != null:
@@ -236,7 +256,11 @@ return postCreating();case PostCreated() when postCreated != null:
 return postCreated(_that.posts);case PostCreateError() when postCreateError != null:
 return postCreateError(_that.message);case PostLikeError() when postLikeError != null:
 return postLikeError(_that.post,_that.message);case PollVoteError() when pollVoteError != null:
-return pollVoteError(_that.post,_that.message);case _:
+return pollVoteError(_that.post,_that.message);case PostEdited() when postEdited != null:
+return postEdited(_that.post);case PostEditError() when postEditError != null:
+return postEditError(_that.postId,_that.message);case PostDeleted() when postDeleted != null:
+return postDeleted(_that.postId);case PostDeleteError() when postDeleteError != null:
+return postDeleteError(_that.postId,_that.message);case _:
   return null;
 
 }
@@ -1119,6 +1143,291 @@ $PostCopyWith<$Res> get post {
     return _then(_self.copyWith(post: value));
   });
 }
+}
+
+/// @nodoc
+
+
+class PostEdited implements FeedState {
+  const PostEdited({required this.post});
+  
+
+ final  Post post;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostEditedCopyWith<PostEdited> get copyWith => _$PostEditedCopyWithImpl<PostEdited>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PostEdited&&(identical(other.post, post) || other.post == post));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,post);
+}
+
+@override
+String toString() {
+    return 'FeedState.postEdited(post: $post)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostEditedCopyWith<$Res> implements $FeedStateCopyWith<$Res> {
+  factory $PostEditedCopyWith(PostEdited value, $Res Function(PostEdited) _then) = _$PostEditedCopyWithImpl;
+@useResult
+$Res call({
+ Post post
+});
+
+
+$PostCopyWith<$Res> get post;
+
+}
+/// @nodoc
+class _$PostEditedCopyWithImpl<$Res>
+    implements $PostEditedCopyWith<$Res> {
+  _$PostEditedCopyWithImpl(this._self, this._then);
+
+  final PostEdited _self;
+  final $Res Function(PostEdited) _then;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? post = null,}) {
+  return _then(PostEdited(
+post: null == post ? _self.post : post // ignore: cast_nullable_to_non_nullable
+as Post,
+  ));
+}
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PostCopyWith<$Res> get post {
+  
+  return $PostCopyWith<$Res>(_self.post, (value) {
+    return _then(_self.copyWith(post: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class PostEditError implements FeedState {
+  const PostEditError({required this.postId, required this.message});
+  
+
+ final  int postId;
+ final  String message;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostEditErrorCopyWith<PostEditError> get copyWith => _$PostEditErrorCopyWithImpl<PostEditError>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PostEditError&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.message, message) || other.message == message));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,postId,message);
+}
+
+@override
+String toString() {
+    return 'FeedState.postEditError(postId: $postId, message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostEditErrorCopyWith<$Res> implements $FeedStateCopyWith<$Res> {
+  factory $PostEditErrorCopyWith(PostEditError value, $Res Function(PostEditError) _then) = _$PostEditErrorCopyWithImpl;
+@useResult
+$Res call({
+ int postId, String message
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostEditErrorCopyWithImpl<$Res>
+    implements $PostEditErrorCopyWith<$Res> {
+  _$PostEditErrorCopyWithImpl(this._self, this._then);
+
+  final PostEditError _self;
+  final $Res Function(PostEditError) _then;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? postId = null,Object? message = null,}) {
+  return _then(PostEditError(
+postId: null == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as int,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PostDeleted implements FeedState {
+  const PostDeleted({required this.postId});
+  
+
+ final  int postId;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostDeletedCopyWith<PostDeleted> get copyWith => _$PostDeletedCopyWithImpl<PostDeleted>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDeleted&&(identical(other.postId, postId) || other.postId == postId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,postId);
+}
+
+@override
+String toString() {
+    return 'FeedState.postDeleted(postId: $postId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostDeletedCopyWith<$Res> implements $FeedStateCopyWith<$Res> {
+  factory $PostDeletedCopyWith(PostDeleted value, $Res Function(PostDeleted) _then) = _$PostDeletedCopyWithImpl;
+@useResult
+$Res call({
+ int postId
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostDeletedCopyWithImpl<$Res>
+    implements $PostDeletedCopyWith<$Res> {
+  _$PostDeletedCopyWithImpl(this._self, this._then);
+
+  final PostDeleted _self;
+  final $Res Function(PostDeleted) _then;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? postId = null,}) {
+  return _then(PostDeleted(
+postId: null == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PostDeleteError implements FeedState {
+  const PostDeleteError({required this.postId, required this.message});
+  
+
+ final  int postId;
+ final  String message;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PostDeleteErrorCopyWith<PostDeleteError> get copyWith => _$PostDeleteErrorCopyWithImpl<PostDeleteError>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PostDeleteError&&(identical(other.postId, postId) || other.postId == postId)&&(identical(other.message, message) || other.message == message));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,postId,message);
+}
+
+@override
+String toString() {
+    return 'FeedState.postDeleteError(postId: $postId, message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PostDeleteErrorCopyWith<$Res> implements $FeedStateCopyWith<$Res> {
+  factory $PostDeleteErrorCopyWith(PostDeleteError value, $Res Function(PostDeleteError) _then) = _$PostDeleteErrorCopyWithImpl;
+@useResult
+$Res call({
+ int postId, String message
+});
+
+
+
+
+}
+/// @nodoc
+class _$PostDeleteErrorCopyWithImpl<$Res>
+    implements $PostDeleteErrorCopyWith<$Res> {
+  _$PostDeleteErrorCopyWithImpl(this._self, this._then);
+
+  final PostDeleteError _self;
+  final $Res Function(PostDeleteError) _then;
+
+/// Create a copy of FeedState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? postId = null,Object? message = null,}) {
+  return _then(PostDeleteError(
+postId: null == postId ? _self.postId : postId // ignore: cast_nullable_to_non_nullable
+as int,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
 }
 
 // dart format on

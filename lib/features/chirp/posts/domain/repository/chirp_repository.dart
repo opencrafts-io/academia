@@ -44,6 +44,17 @@ abstract class ChirpRepository {
 
   Future<Either<Failure, Unit>> deletePost({required int postId});
 
+  /// Replaces [post]'s title and content, and its poll with [poll] when
+  /// given (the server refuses that once anyone has voted). Returns [post]
+  /// with the server's saved text, and saved poll if one was sent, applied;
+  /// everything else (votes, attachments) is kept.
+  Future<Either<Failure, Post>> editPost({
+    required Post post,
+    required String title,
+    required String content,
+    PollDraft? poll,
+  });
+
   Future<Either<Failure, Unit>> deletePostComment({required int commentId});
 
   Future<Either<Failure, PaginatedData<Post>>> getPostsFromCommunity({

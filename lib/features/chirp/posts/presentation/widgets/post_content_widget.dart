@@ -78,7 +78,7 @@ class _PostContentWidgetState extends State<PostContentWidget> {
                         const SizedBox(height: 8),
                         const PollWidget(),
                         const SizedBox(height: 8),
-                        const PostActionRow(),
+                        const PostActionRow(syncFromFeed: false),
                         const SizedBox(height: 16),
                         Row(
                           children: [

@@ -48,6 +48,10 @@ void _registerChirp(GetIt sl, FlavorConfig flavor) {
     () => DeletePostUsecase(repository: sl.get<ChirpRepository>()),
   );
   sl.registerFactory(
+    () => EditPostUsecase(repository: sl.get<ChirpRepository>()),
+  );
+  sl.registerLazySingleton(PostChangeBus.new);
+  sl.registerFactory(
     () => DeletePostCommentUsecase(repository: sl.get<ChirpRepository>()),
   );
 
@@ -81,10 +85,12 @@ void _registerChirp(GetIt sl, FlavorConfig flavor) {
       markPostAsViewed: sl.get<MarkPostAsViewedUsecase>(),
       createPostAttachment: sl.get<CreatePostAttachmentUsecase>(),
       deletePost: sl.get<DeletePostUsecase>(),
+      editPost: sl.get<EditPostUsecase>(),
       likePost: sl.get<LikePostUsecase>(),
       voteOnPoll: sl.get<VoteOnPollUsecase>(),
       retractPollVote: sl.get<RetractPollVoteUsecase>(),
       checkPostLiked: sl.get<CheckPostLikedUsecase>(),
+      postChanges: sl.get<PostChangeBus>(),
       // addComment: sl.get<CommentUsecase>(),
       // getPostReplies: sl.get<GetPostRepliesUsecase>(),
     ),

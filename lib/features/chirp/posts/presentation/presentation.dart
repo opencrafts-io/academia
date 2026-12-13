@@ -1,6 +1,7 @@
 export 'widgets/post_card_widget.dart';
 export 'widgets/create_poll_sheet.dart';
 export 'widgets/add_post_sheet.dart';
+export 'widgets/edit_post_sheet.dart';
 export 'widgets/poll_widget.dart';
 export 'widgets/poll_voters_sheet.dart';
 export 'widgets/comment_widget.dart';
@@ -34,3 +35,4 @@ export 'utils/poll_validator.dart';
 export 'utils/post_display.dart';
 export 'utils/last_post_community.dart';
 export 'utils/post_submission.dart';
+export 'utils/post_owner_actions.dart';

@@ -57,7 +57,7 @@ class _PostListSliverState extends State<PostListSliver> {
       extra: post,
     );
     if (!context.mounted) return;
-    if (updatedPost != null && updatedPost is Post) {
+    if (updatedPost is Post) {
       context.read<FeedBloc>().add(UpdatePostInFeed(updatedPost));
     }
   }

@@ -178,6 +178,39 @@ class ChirpRepositoryImpl implements ChirpRepository {
   }
 
   @override
+  Future<Either<Failure, Post>> editPost({
+    required Post post,
+    required String title,
+    required String content,
+    PollDraft? poll,
+  }) async {
+    final result = await remoteDataSource.editPost(
+      postId: post.id,
+      title: title,
+      content: content,
+      poll: poll,
+    );
+    return result.fold((failure) => left(failure), (edited) async {
+      // Cache the server's copy: it is the freshest whole post (counts,
+      // comments, poll), unlike [post], which may be the snapshot an edit
+      // sheet opened with minutes ago.
+      await localDataSource.createOrUpdatePost(edited.toData());
+      // Return only what was edited on top of the caller's copy: the feed
+      // merges it into its own list (whose counts and votes may be newer
+      // still), and myVote isn't part of the post response at all. A poll
+      // that was sent comes back rebuilt, so take it.
+      return right(
+        post.copyWith(
+          title: edited.title,
+          content: edited.content,
+          updatedAt: edited.updatedAt,
+          poll: poll != null ? edited.toEntity().poll : post.poll,
+        ),
+      );
+    });
+  }
+
+  @override
   Future<Either<Failure, Unit>> deletePostComment({
     required int commentId,
   }) async {

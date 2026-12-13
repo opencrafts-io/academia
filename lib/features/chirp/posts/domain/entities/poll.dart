@@ -60,6 +60,25 @@ class Poll extends Equatable {
 
   bool get isClosed => endsAt != null && endsAt!.isBefore(DateTime.now());
 
+  /// Whether [other] asks the same thing the same way: question, options,
+  /// settings and end time. Ignores vote state, which is what changes when
+  /// people vote rather than when the author edits.
+  bool hasSameDefinitionAs(Poll other) =>
+      id == other.id &&
+      question == other.question &&
+      allowsMultiple == other.allowsMultiple &&
+      isAnonymous == other.isAnonymous &&
+      endsAt == other.endsAt &&
+      _sameOptions(sortedOptions, other.sortedOptions);
+
+  static bool _sameOptions(List<PollOption> a, List<PollOption> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id || a[i].text != b[i].text) return false;
+    }
+    return true;
+  }
+
   bool get hasVoted => myVotes.isNotEmpty;
 
   /// Results are visible once the user has voted or the poll has closed.
@@ -172,6 +191,16 @@ class PollDraft extends Equatable {
     this.isAnonymous = false,
     this.endsAt,
   });
+
+  /// A draft holding [poll]'s current question, options and settings, for
+  /// editing a poll nobody has voted on yet.
+  factory PollDraft.fromPoll(Poll poll) => PollDraft(
+    question: poll.question,
+    options: [for (final option in poll.sortedOptions) option.text],
+    allowsMultiple: poll.allowsMultiple,
+    isAnonymous: poll.isAnonymous,
+    endsAt: poll.endsAt,
+  );
 
   PollDraft copyWith({
     String? question,

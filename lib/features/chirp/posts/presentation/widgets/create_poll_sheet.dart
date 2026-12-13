@@ -676,13 +676,16 @@ class _OptionRow extends StatelessWidget {
 class PollDraftPreview extends StatelessWidget {
   final PollDraft draft;
   final VoidCallback onEdit;
-  final VoidCallback onRemove;
+
+  /// Hides the remove button when null (e.g. editing an existing post's
+  /// poll, which can be changed but not removed).
+  final VoidCallback? onRemove;
 
   const PollDraftPreview({
     super.key,
     required this.draft,
     required this.onEdit,
-    required this.onRemove,
+    this.onRemove,
   });
 
   @override
@@ -723,12 +726,16 @@ class PollDraftPreview extends StatelessWidget {
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: onEdit,
                   ),
-                  IconButton(
-                    tooltip: 'Remove poll',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.delete_outline, color: colorScheme.error),
-                    onPressed: onRemove,
-                  ),
+                  if (onRemove != null)
+                    IconButton(
+                      tooltip: 'Remove poll',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: colorScheme.error,
+                      ),
+                      onPressed: onRemove,
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
