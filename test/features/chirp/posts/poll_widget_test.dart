@@ -63,6 +63,7 @@ FeedBloc _feedBloc(ChirpRepository repo) => FeedBloc(
   markPostAsViewed: MarkPostAsViewedUsecase(repository: repo),
   createPostAttachment: CreatePostAttachmentUsecase(repository: repo),
   deletePost: DeletePostUsecase(repository: repo),
+  editPost: EditPostUsecase(repository: repo),
   getPostsFromCommunityUsecase: GetPostsFromCommunityUsecase(repository: repo),
   likePost: LikePostUsecase(chirpRepository: repo),
   voteOnPoll: VoteOnPollUsecase(chirpRepository: repo),

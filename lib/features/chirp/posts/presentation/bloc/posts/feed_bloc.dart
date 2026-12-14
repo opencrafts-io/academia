@@ -11,6 +11,7 @@ import 'package:logger/logger.dart';
 import '../../services/post_attachment_uploader.dart';
 
 export 'feed_state.dart';
+export 'post_change_bus.dart';
 
 part 'feed_event.dart';
 
@@ -21,11 +22,17 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
   final MarkPostAsViewedUsecase markPostAsViewed;
   final CreatePostAttachmentUsecase createPostAttachment;
   final DeletePostUsecase deletePost;
+  final EditPostUsecase editPost;
   final GetPostsFromCommunityUsecase getPostsFromCommunityUsecase;
   final LikePostUsecase likePost;
   final VoteOnPollUsecase voteOnPoll;
   final RetractPollVoteUsecase retractPollVote;
   final CheckPostLikedUsecase checkPostLiked;
+
+  /// Shared with every other [FeedBloc], so an edit or delete made through
+  /// one feed (e.g. a community's) also shows in the others (e.g. home).
+  final PostChangeBus postChanges;
+  late final StreamSubscription<PostChange> _postChangeSub;
   final Logger _logger = Logger();
 
   FeedBloc({
@@ -35,12 +42,15 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     required this.markPostAsViewed,
     required this.createPostAttachment,
     required this.deletePost,
+    required this.editPost,
     required this.getPostsFromCommunityUsecase,
     required this.likePost,
     required this.voteOnPoll,
     required this.retractPollVote,
     required this.checkPostLiked,
-  }) : super(FeedInitial()) {
+    PostChangeBus? postChanges,
+  }) : postChanges = postChanges ?? PostChangeBus(),
+       super(FeedInitial()) {
     on<LoadPostsForCommunityEvent>(_onLoadPostsForCommunity);
     on<LoadFeedEvent>(_onLoadFeed);
     on<CreatePostEvent>(_onCreatePost);
@@ -51,12 +61,31 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     on<VoteOnPollEvent>(_onVoteOnPoll);
     on<RetractPollVoteEvent>(_onRetractPollVote);
     on<CheckFeedLikeStatuses>(_onCheckFeedLikeStatuses);
+    on<EditPostEvent>(_onEditPost);
+    on<DeletePostEvent>(_onDeletePost);
+    on<RemovePostFromFeed>(_onRemovePostFromFeed);
+    on<ApplyPostEdit>(_onApplyPostEdit);
+
+    // Includes this bloc's own changes; applying those again is a no-op.
+    _postChangeSub = this.postChanges.changes.listen(
+      (change) => add(switch (change) {
+        PostContentEdited(:final post) => ApplyPostEdit(post),
+        PostRemoved(:final postId) => RemovePostFromFeed(postId),
+      }),
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    await _postChangeSub.cancel();
+    return super.close();
   }
 
   Future<void> _onLoadFeed(LoadFeedEvent event, Emitter<FeedState> emit) =>
       _loadPage(
         page: event.page,
-        fetch: () => getFeedPosts(page: event.page, pageSize: event.pageSize),
+        pageSize: event.pageSize,
+        fetch: (page) => getFeedPosts(page: page, pageSize: event.pageSize),
         emit: emit,
       );
 
@@ -65,97 +94,146 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     Emitter<FeedState> emit,
   ) => _loadPage(
     page: event.page,
-    fetch: () => getPostsFromCommunityUsecase(
+    pageSize: event.pageSize,
+    fetch: (page) => getPostsFromCommunityUsecase(
       communityId: event.communityID,
-      page: event.page,
+      page: page,
       pageSize: event.pageSize,
     ),
     emit: emit,
   );
 
+  /// Posts removed from the loaded list (deleted here or elsewhere) since
+  /// the first page was loaded. The server pages by number, so each removal
+  /// shifts one post from the next unloaded page back onto the last loaded
+  /// one, where a plain "next page" fetch would never see it.
+  int _removedSinceFirstPage = 0;
+
+  /// Bumped by every first-page load; a load whose generation is no longer
+  /// current was superseded (e.g. by pull-to-refresh) and its result dropped.
+  int _loadGeneration = 0;
+
+  /// Edits and deletes that arrived while the first page was loading, when
+  /// there was no list to apply them to. Replayed onto the loaded page, in
+  /// case the server answered from before they happened.
+  final List<FeedState Function(FeedState feed)> _pendingWhileLoading = [];
+
+  /// Posts removed since the first page loaded. A page fetched before a
+  /// removal can still contain the post, so merged pages filter these out.
+  final Set<int> _removedIds = {};
+
+  /// True while a first-page load is in flight, whatever state is showing
+  /// meanwhile (e.g. a deep-linked post loading on top of [FeedLoading]).
+  bool _firstPageLoading = false;
+
+  /// Set when a list change was only recorded because an in-progress state
+  /// was up; that state's handler shows the list once it finishes.
+  bool _feedChangedWhileBusy = false;
+
   Future<void> _loadPage({
     required int page,
-    required Future<Either<Failure, PaginatedData<Post>>> Function() fetch,
+    required int pageSize,
+    required Future<Either<Failure, PaginatedData<Post>>> Function(int page)
+    fetch,
     required Emitter<FeedState> emit,
   }) async {
-    final currentState = state;
-
-    // Show full-screen loader for first page
+    final generation = page == 1 ? ++_loadGeneration : _loadGeneration;
     if (page == 1) {
+      _removedSinceFirstPage = 0;
+      _pendingWhileLoading.clear();
+      _removedIds.clear();
+      _firstPageLoading = true;
       emit(FeedLoading());
-    }
-    // Show pagination loader when fetching more
-    else if (currentState is FeedLoaded && page > 1) {
+    } else {
+      final feed = _feed;
+      if (feed == null) return; // Nothing loaded to page onto.
       emit(
         FeedPaginationLoading(
-          existingPosts: currentState.posts,
-          hasMore: currentState.hasMore,
-        ),
-      );
-    }
-    // Retry after pagination error
-    else if (currentState is FeedPaginationError && page > 1) {
-      emit(
-        FeedPaginationLoading(
-          existingPosts: currentState.existingPosts,
-          hasMore: currentState.hasMore,
+          existingPosts: _listedPosts(feed)!,
+          hasMore: _hasMore(feed),
         ),
       );
     }
 
-    final result = await fetch();
+    // Re-fetch the page(s) the removed posts' successors shifted onto too;
+    // duplicates are dropped when merging.
+    final removed = page > 1 ? _removedSinceFirstPage : 0;
+    final firstPage = removed == 0
+        ? page
+        : (page - (removed / pageSize).ceil()).clamp(1, page);
+    PaginatedData<Post>? lastPage;
+    final fetched = <Post>[];
+    Failure? failure;
+    for (var p = firstPage; p <= page; p++) {
+      final result = await fetch(p);
+      result.fold((f) => failure = f, (data) {
+        fetched.addAll(data.results);
+        lastPage = data;
+      });
+      if (failure != null) break;
+    }
+    if (generation != _loadGeneration) return;
 
-    result.fold(
-      (failure) {
-        // Pagination failed, keep previous posts visible
-        if (currentState is FeedLoaded && page > 1) {
-          emit(
-            FeedPaginationError(
-              existingPosts: currentState.posts,
-              message: failure.message,
-              hasMore: currentState.hasMore,
-            ),
-          );
-        } else if (currentState is FeedPaginationError && page > 1) {
-          // Retry after pagination error failed again
-          emit(
-            FeedPaginationError(
-              existingPosts: currentState.existingPosts,
-              message: failure.message,
-              hasMore: currentState.hasMore,
-            ),
-          );
-        } else {
-          // First load failed
-          emit(FeedError(message: failure.message));
-        }
-      },
-      (paginatedData) {
-        // Append or replace posts depending on the page
-        if (currentState is FeedLoaded && page > 1) {
-          emit(
-            FeedLoaded(
-              posts: [...currentState.posts, ...paginatedData.results],
-              next: paginatedData.next,
-              previous: paginatedData.previous,
-              count: paginatedData.count,
-              hasMore: paginatedData.hasMore,
-            ),
-          );
-        } else {
-          emit(
-            FeedLoaded(
-              posts: paginatedData.results,
-              next: paginatedData.next,
-              previous: paginatedData.previous,
-              count: paginatedData.count,
-              hasMore: paginatedData.hasMore,
-            ),
-          );
-          // Refresh like statuses after the initial page loads
-          if (!isClosed) add(CheckFeedLikeStatuses());
-        }
-      },
+    if (page == 1) {
+      _firstPageLoading = false;
+      if (failure != null) {
+        _pendingWhileLoading.clear();
+        emit(FeedError(message: failure!.message));
+        return;
+      }
+      FeedState loaded = FeedLoaded(
+        posts: fetched,
+        next: lastPage!.next,
+        previous: lastPage!.previous,
+        count: lastPage!.count,
+        hasMore: lastPage!.hasMore,
+      );
+      for (final change in _pendingWhileLoading) {
+        loaded = change(loaded);
+      }
+      _pendingWhileLoading.clear();
+      // Removals replayed onto a fresh first page don't shift later pages
+      // relative to it: the server already paged without them.
+      _removedSinceFirstPage = 0;
+      emit(loaded);
+      // Refresh like statuses after the initial page loads
+      if (!isClosed) add(CheckFeedLikeStatuses());
+      return;
+    }
+
+    // Build on the list as it is now, not as it was before the await: posts
+    // may have been edited or deleted meanwhile.
+    final feed = _feed;
+    if (feed == null) return;
+    final existing = _listedPosts(feed)!;
+    if (failure != null) {
+      emit(
+        FeedPaginationError(
+          existingPosts: existing,
+          message: failure!.message,
+          hasMore: _hasMore(feed),
+        ),
+      );
+      return;
+    }
+    _removedSinceFirstPage = (_removedSinceFirstPage - removed).clamp(
+      0,
+      1 << 30,
+    );
+    final seen = {for (final post in existing) post.id, ..._removedIds};
+    final data = lastPage!;
+    emit(
+      FeedLoaded(
+        posts: [
+          ...existing,
+          for (final post in fetched)
+            if (seen.add(post.id)) post,
+        ],
+        next: data.next,
+        previous: data.previous,
+        count: data.count,
+        hasMore: data.hasMore,
+      ),
     );
   }
 
@@ -163,7 +241,6 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     CreatePostEvent event,
     Emitter<FeedState> emit,
   ) async {
-    final previousState = state;
     emit(PostCreating());
 
     final result = await createPost(
@@ -177,6 +254,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     await result.fold(
       (failure) async {
         emit(PostCreateError(failure.message));
+        _showFeedIfChangedWhileBusy(emit);
       },
       (post) async {
         _logger.i("Post created successfully: ${post.id}");
@@ -189,6 +267,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
         ).upload(post.id, event.attachments);
         if (uploadedAttachments == null) {
           emit(PostCreateError("Failed to upload attachments. Post deleted."));
+          _showFeedIfChangedWhileBusy(emit);
           return;
         }
 
@@ -197,27 +276,19 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
           attachments: uploadedAttachments,
         );
 
-        // Emit updated post to UI
-        if (previousState is FeedLoaded) {
-          final updatedPosts = [postWithAttachments, ...previousState.posts];
+        // Emit updated post to UI, on top of the list as it is now (posts
+        // may have been edited or deleted while this one was uploading).
+        final feed = _feed;
+        if (feed is FeedLoaded) {
+          final updatedPosts = [postWithAttachments, ...feed.posts];
           emit(PostCreated(posts: updatedPosts));
-          emit(FeedLoaded(posts: updatedPosts, count: previousState.count + 1));
-        } else if (previousState is FeedPaginationLoading) {
-          final updatedPosts = [
-            postWithAttachments,
-            ...previousState.existingPosts,
-          ];
-
+          emit(feed.copyWith(posts: updatedPosts, count: feed.count + 1));
+        } else if (feed != null) {
+          // Paging (loading or failed): keep that state and its hasMore, so
+          // the pending page merges onto a list that includes the new post.
+          final updatedPosts = [postWithAttachments, ..._listedPosts(feed)!];
           emit(PostCreated(posts: updatedPosts));
-
-          // Fallback feed loaded if pagination was active
-          emit(
-            FeedLoaded(
-              posts: updatedPosts,
-              count: updatedPosts.length,
-              hasMore: true,
-            ),
-          );
+          emit(_withPosts(feed, updatedPosts));
         } else {
           emit(PostCreated(posts: [postWithAttachments]));
           emit(
@@ -238,10 +309,10 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     GetPostDetailEvent event,
     Emitter<FeedState> emit,
   ) async {
-    // If posts already loaded, find it locally
-    if (state is FeedLoaded) {
-      final feedState = state as FeedLoaded;
-      final existingPost = feedState.posts.firstWhere(
+    // If the post is already in the list (whatever is showing), use it
+    final listed = _feed == null ? null : _listedPosts(_feed!);
+    if (listed != null) {
+      final existingPost = listed.firstWhere(
         (p) => p.id == event.postId,
         orElse: () => Post(
           id: 0,
@@ -280,6 +351,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
       (failure) => emit(PostDetailError(message: failure.message)),
       (post) => emit(PostDetailLoaded(post: post)),
     );
+    _showFeedIfChangedWhileBusy(emit);
   }
 
   Future<void> _onMarkPostAsViewed(
@@ -293,14 +365,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     UpdatePostInFeed event,
     Emitter<FeedState> emit,
   ) async {
-    if (state is FeedLoaded) {
-      final currentState = state as FeedLoaded;
-      final updatedPosts = currentState.posts.map((p) {
-        return p.id == event.updatedPost.id ? event.updatedPost : p;
-      }).toList();
-
-      emit(currentState.copyWith(posts: updatedPosts));
-    }
+    _updateFeed(emit, (feed) => _withPostReplaced(feed, event.updatedPost));
   }
 
   Future<void> _onToggleLikePost(
@@ -316,18 +381,15 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     result.fold(
       (failure) {
         _logger.e('Failed to cast vote: ${failure.message}');
-        emit(PostLikeError(post: event.post, message: failure.message));
-        if (event.previousState != null) emit(event.previousState!);
+        // The vote was only applied optimistically in the card's PostCubit,
+        // never to the feed list, so there is nothing here to roll back.
+        _emitResult(
+          emit,
+          PostLikeError(post: event.post, message: failure.message),
+        );
       },
-      (updatedPost) {
-        if (state is FeedLoaded) {
-          final currentState = state as FeedLoaded;
-          final updatedPosts = currentState.posts.map((p) {
-            return p.id == updatedPost.id ? updatedPost : p;
-          }).toList();
-          emit(currentState.copyWith(posts: updatedPosts));
-        }
-      },
+      (updatedPost) =>
+          _updateFeed(emit, (feed) => _withPostReplaced(feed, updatedPost)),
     );
   }
 
@@ -353,21 +415,16 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     Either<Failure, Post> result, {
     required Post originalPost,
   }) {
-    final current = state;
     result.fold(
       (failure) {
         _logger.e('Poll mutation failed: ${failure.message}');
-        emit(PollVoteError(post: originalPost, message: failure.message));
-        emit(current);
+        _emitResult(
+          emit,
+          PollVoteError(post: originalPost, message: failure.message),
+        );
       },
-      (updatedPost) {
-        if (current is FeedLoaded) {
-          final updatedPosts = current.posts.map((p) {
-            return p.id == updatedPost.id ? updatedPost : p;
-          }).toList();
-          emit(current.copyWith(posts: updatedPosts));
-        }
-      },
+      (updatedPost) =>
+          _updateFeed(emit, (feed) => _withPostReplaced(feed, updatedPost)),
     );
   }
 
@@ -403,24 +460,264 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     CheckFeedLikeStatuses event,
     Emitter<FeedState> emit,
   ) async {
-    if (state is! FeedLoaded) return;
-    final currentState = state as FeedLoaded;
+    final feed = _feed;
+    if (feed is! FeedLoaded) return;
 
-    final updatedPosts = <Post>[];
-    for (final post in currentState.posts) {
+    final votes = <int, int>{};
+    for (final post in feed.posts) {
       final result = await checkPostLiked(postId: post.id);
-      result.fold(
-        (failure) {
-          updatedPosts.add(post);
-        },
-        (voteValue) {
-          updatedPosts.add(post.copyWith(myVote: voteValue));
-        },
+      result.fold((_) {}, (voteValue) => votes[post.id] = voteValue);
+    }
+    if (isClosed || votes.isEmpty) return;
+
+    // Apply to the list as it is now: the checks take a while, and posts may
+    // have been edited, deleted or added meanwhile.
+    _updateFeed(emit, (feed) {
+      final posts = _listedPosts(feed)!;
+      return _withPosts(feed, [
+        for (final p in posts)
+          if (votes[p.id] case final vote? when vote != p.myVote)
+            p.copyWith(myVote: vote)
+          else
+            p,
+      ]);
+    });
+  }
+
+  /// The newest list-shaped state. One-off result states (PostCreating,
+  /// PostEdited, ...) don't replace it; a reload clears it. Handlers that
+  /// await build on this, so an edit or delete that lands meanwhile isn't
+  /// overwritten by a list captured before the await.
+  FeedState? _feed;
+
+  @override
+  void onChange(Change<FeedState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (_listedPosts(next) != null) {
+      _feed = next;
+      _feedChangedWhileBusy = false;
+    } else if (next is FeedInitial ||
+        next is FeedLoading ||
+        next is FeedError) {
+      _feed = null;
+    }
+  }
+
+  /// States whose handler is still running and will emit again when done
+  /// (building on [_feed]); they stay up rather than being replaced by the
+  /// list. Any other one-off state is finished and gives way to the list.
+  bool _isInProgress(FeedState state) =>
+      state is PostCreating || state is PostDetailLoading;
+
+  /// Applies [update] to the feed list and shows it, unless an in-progress
+  /// state is up, in which case it's only recorded for that handler to
+  /// build on. With [replay], an update that finds no list because the
+  /// first page is loading is applied to that page once it arrives.
+  void _updateFeed(
+    Emitter<FeedState> emit,
+    FeedState Function(FeedState feed) update, {
+    bool replay = false,
+  }) {
+    final feed = _feed;
+    if (feed == null) {
+      if (replay && _firstPageLoading) _pendingWhileLoading.add(update);
+      return;
+    }
+    final updated = update(feed);
+    if (identical(updated, feed) && identical(state, feed)) return;
+    if (_isInProgress(state)) {
+      _feed = updated;
+      _feedChangedWhileBusy = true;
+    } else {
+      emit(updated);
+    }
+  }
+
+  /// Called after an in-progress handler emits its final state: shows the
+  /// list if it changed meanwhile and nothing else is still in progress.
+  void _showFeedIfChangedWhileBusy(Emitter<FeedState> emit) {
+    final feed = _feed;
+    if (_feedChangedWhileBusy && feed != null && !_isInProgress(state)) {
+      emit(feed);
+    }
+  }
+
+  /// Emits the one-off [result] (for listeners such as submitPostEdit), then
+  /// shows the feed list with [update] applied (see [_updateFeed]). Puts
+  /// back what was showing if it's still in progress, or (without a list)
+  /// a loading/initial/error screen; a finished one-off state such as
+  /// [PostCreateError] isn't replayed, so its listeners don't fire twice.
+  void _emitResult(
+    Emitter<FeedState> emit,
+    FeedState result, [
+    FeedState Function(FeedState feed)? update,
+  ]) {
+    final before = state;
+    emit(result);
+    final restore =
+        _isInProgress(before) ||
+        (_feed == null &&
+            (before is FeedInitial ||
+                before is FeedLoading ||
+                before is FeedError));
+    if (restore) emit(before);
+    _updateFeed(emit, update ?? (feed) => feed, replay: update != null);
+  }
+
+  bool _hasMore(FeedState state) => switch (state) {
+    FeedLoaded(:final hasMore) => hasMore,
+    FeedPaginationLoading(:final hasMore) => hasMore,
+    FeedPaginationError(:final hasMore) => hasMore,
+    _ => false,
+  };
+
+  /// [state] with the listed copy of [post] replaced by it.
+  FeedState _withPostReplaced(FeedState state, Post post) {
+    final posts = _listedPosts(state);
+    if (posts == null || posts.every((p) => p.id != post.id)) return state;
+    return _withPosts(state, [
+      for (final p in posts) p.id == post.id ? post : p,
+    ]);
+  }
+
+  /// Runs [call], turning a throw into a failure. submitPostEdit and
+  /// submitPostDelete wait for a result state, so a handler that threw
+  /// without emitting one would leave the sheet or dialog stuck saving.
+  Future<Either<Failure, T>> _guard<T>(
+    Future<Either<Failure, T>> Function() call,
+    String action,
+  ) async {
+    try {
+      return await call();
+    } catch (e, stack) {
+      _logger.e('Unexpected error $action', error: e, stackTrace: stack);
+      return left(
+        ServerFailure(
+          message: 'Something went wrong while $action. Please try again.',
+          error: e,
+        ),
       );
     }
+  }
 
-    if (!isClosed) {
-      emit(currentState.copyWith(posts: updatedPosts));
+  /// The post list carried by [state], or null when it isn't list-shaped.
+  List<Post>? _listedPosts(FeedState state) => switch (state) {
+    FeedLoaded(:final posts) => posts,
+    FeedPaginationLoading(:final existingPosts) => existingPosts,
+    FeedPaginationError(:final existingPosts) => existingPosts,
+    _ => null,
+  };
+
+  /// [state] with its post list replaced by [posts]; other states unchanged.
+  FeedState _withPosts(FeedState state, List<Post> posts) => switch (state) {
+    FeedLoaded() => state.copyWith(posts: posts),
+    FeedPaginationLoading() => state.copyWith(existingPosts: posts),
+    FeedPaginationError() => state.copyWith(existingPosts: posts),
+    _ => state,
+  };
+
+  Future<void> _onEditPost(EditPostEvent event, Emitter<FeedState> emit) async {
+    final result = await _guard(
+      () => editPost(
+        post: event.post,
+        title: event.title,
+        content: event.content,
+        poll: event.poll,
+      ),
+      'editing the post',
+    );
+
+    result.fold(
+      (failure) {
+        _logger.e('Failed to edit post ${event.post.id}: ${failure.message}');
+        _emitResult(
+          emit,
+          PostEditError(postId: event.post.id, message: failure.message),
+        );
+      },
+      (editedPost) {
+        _emitResult(
+          emit,
+          PostEdited(post: editedPost),
+          (feed) => _withEditApplied(feed, editedPost),
+        );
+        postChanges.publish(PostContentEdited(editedPost));
+      },
+    );
+  }
+
+  void _onApplyPostEdit(ApplyPostEdit event, Emitter<FeedState> emit) =>
+      _updateFeed(
+        emit,
+        (feed) => _withEditApplied(feed, event.post),
+        replay: true,
+      );
+
+  /// [state] with [editedPost]'s edits applied to its listed copy (see
+  /// [PostEditMerge.withEditFrom]). Returns [state] itself when the post
+  /// isn't listed.
+  FeedState _withEditApplied(FeedState state, Post editedPost) {
+    final posts = _listedPosts(state);
+    if (posts == null || posts.every((p) => p.id != editedPost.id)) {
+      return state;
     }
+    return _withPosts(state, [
+      for (final p in posts)
+        if (p.id == editedPost.id) p.withEditFrom(editedPost) else p,
+    ]);
+  }
+
+  Future<void> _onDeletePost(
+    DeletePostEvent event,
+    Emitter<FeedState> emit,
+  ) async {
+    final result = await _guard(
+      () => deletePost(postId: event.post.id),
+      'deleting the post',
+    );
+
+    result.fold(
+      (failure) {
+        _logger.e('Failed to delete post ${event.post.id}: ${failure.message}');
+        _emitResult(
+          emit,
+          PostDeleteError(postId: event.post.id, message: failure.message),
+        );
+      },
+      (_) {
+        _emitResult(
+          emit,
+          PostDeleted(postId: event.post.id),
+          (feed) => _withoutPost(feed, event.post.id),
+        );
+        postChanges.publish(PostRemoved(event.post.id));
+      },
+    );
+  }
+
+  void _onRemovePostFromFeed(
+    RemovePostFromFeed event,
+    Emitter<FeedState> emit,
+  ) => _updateFeed(
+    emit,
+    (feed) => _withoutPost(feed, event.postId),
+    replay: true,
+  );
+
+  /// [state] without the post [postId]. Returns [state] itself when the post
+  /// isn't listed, so callers can skip a redundant emit. Counts the removal
+  /// for the next page fetch (see [_removedSinceFirstPage]).
+  FeedState _withoutPost(FeedState state, int postId) {
+    final posts = _listedPosts(state);
+    if (posts == null || posts.every((p) => p.id != postId)) return state;
+    _removedSinceFirstPage++;
+    _removedIds.add(postId);
+    final remaining = posts.where((p) => p.id != postId).toList();
+    if (state is FeedLoaded) {
+      final count = state.count > 0 ? state.count - 1 : 0;
+      return state.copyWith(posts: remaining, count: count);
+    }
+    return _withPosts(state, remaining);
   }
 }

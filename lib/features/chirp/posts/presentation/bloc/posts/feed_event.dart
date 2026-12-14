@@ -60,14 +60,10 @@ class ToggleLikePost extends FeedEvent {
   final int voteValue;
   final String voterId;
 
-  /// The state before the optimistic update — used to restore on failure.
-  final FeedState? previousState;
-
   ToggleLikePost({
     required this.post,
     required this.voteValue,
     required this.voterId,
-    this.previousState,
   });
 }
 
@@ -104,3 +100,43 @@ class RetractPollVoteEvent extends FeedEvent {
 }
 
 class CheckFeedLikeStatuses extends FeedEvent {}
+
+/// Edit the current user's own [post]: its text, and its poll when [poll] is
+/// given. Resolves with [PostEdited] or [PostEditError] for this post's id.
+class EditPostEvent extends FeedEvent {
+  final Post post;
+  final String title;
+  final String content;
+
+  /// The poll's replacement; null leaves the poll as it is.
+  final PollDraft? poll;
+
+  EditPostEvent({
+    required this.post,
+    required this.title,
+    required this.content,
+    this.poll,
+  });
+}
+
+/// Delete the current user's own [post]. Resolves with [PostDeleted] or
+/// [PostDeleteError] for this post's id.
+class DeletePostEvent extends FeedEvent {
+  final Post post;
+
+  DeletePostEvent({required this.post});
+}
+
+/// Drop a post deleted through another [FeedBloc] (see [PostChangeBus]).
+class RemovePostFromFeed extends FeedEvent {
+  final int postId;
+
+  RemovePostFromFeed(this.postId);
+}
+
+/// Apply an edit made through another [FeedBloc] (see [PostChangeBus]).
+class ApplyPostEdit extends FeedEvent {
+  final Post post;
+
+  ApplyPostEdit(this.post);
+}

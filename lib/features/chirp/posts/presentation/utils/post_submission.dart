@@ -13,3 +13,56 @@ Future<FeedState> submitPost(FeedBloc feedBloc, CreatePostEvent event) {
         ),
       );
 }
+
+/// Dispatches [event] and resolves with [PostEdited] or [PostEditError] for
+/// that post.
+///
+/// There is deliberately no timeout here: Dio's own timeouts bound the
+/// request, and giving up earlier would report a failure for an edit that
+/// may still go through.
+Future<FeedState> submitPostEdit(FeedBloc feedBloc, EditPostEvent event) {
+  final postId = event.post.id;
+  feedBloc.add(event);
+  return _resultFor(
+    feedBloc,
+    (state) =>
+        (state is PostEdited && state.post.id == postId) ||
+        (state is PostEditError && state.postId == postId),
+    onClosed: FeedState.postEditError(
+      postId: postId,
+      message: "The feed closed before the edit finished.",
+    ),
+  );
+}
+
+/// Dispatches [event] and resolves with [PostDeleted] or [PostDeleteError]
+/// for that post. No timeout, for the same reason as [submitPostEdit].
+Future<FeedState> submitPostDelete(FeedBloc feedBloc, DeletePostEvent event) {
+  final postId = event.post.id;
+  feedBloc.add(event);
+  return _resultFor(
+    feedBloc,
+    (state) =>
+        (state is PostDeleted && state.postId == postId) ||
+        (state is PostDeleteError && state.postId == postId),
+    onClosed: FeedState.postDeleteError(
+      postId: postId,
+      message: "The feed closed before the delete finished.",
+    ),
+  );
+}
+
+/// The first state from [feedBloc] matching [isResult], or [onClosed] if the
+/// bloc closes first (firstWhere would otherwise throw, leaving the caller
+/// stuck mid-save).
+Future<FeedState> _resultFor(
+  FeedBloc feedBloc,
+  bool Function(FeedState state) isResult, {
+  required FeedState onClosed,
+}) async {
+  try {
+    return await feedBloc.stream.firstWhere(isResult);
+  } on StateError {
+    return onClosed;
+  }
+}

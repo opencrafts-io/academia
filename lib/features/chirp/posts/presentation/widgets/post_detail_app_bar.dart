@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:profile/profile.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The post detail screen's collapsing top bar: back (returning the
 /// possibly-updated post so the feed can sync it), share, and jump-to-
-/// community. Tonal filled icon buttons give the actions the same bold
+/// community, plus edit/delete for the post's author. Tonal filled icon buttons give the actions the same bold
 /// shape/color language as the composer's send button instead of the
 /// feed's plain icon buttons - this screen is a step deeper, so its
 /// primary actions read as a little more emphasized.
@@ -74,6 +75,100 @@ class PostDetailAppBar extends StatelessWidget {
     }
   }
 
+  bool _isOwnPost(BuildContext context) {
+    final profileState = context.watch<ProfileBloc>().state;
+    return profileState is ProfileLoadedState &&
+        profileState.profile.id == post.authorId;
+  }
+
+  void _showOwnerOptions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final colorScheme = Theme.of(sheetContext).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetActionTile(
+                icon: Icons.edit_rounded,
+                label: 'Edit post',
+                containerColor: colorScheme.secondaryContainer,
+                onContainerColor: colorScheme.onSecondaryContainer,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _editPost(context);
+                },
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 16),
+                child: Divider(height: 1),
+              ),
+              SheetActionTile(
+                icon: Icons.delete_rounded,
+                label: 'Delete post',
+                containerColor: colorScheme.errorContainer,
+                onContainerColor: colorScheme.onErrorContainer,
+                textColor: colorScheme.error,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _deletePost(context);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editPost(BuildContext context) async {
+    final postCubit = context.read<PostCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final edited = await showEditPostSheet(
+      context,
+      post: postCubit.state,
+      feedBloc: context.read<FeedBloc>(),
+    );
+    if (edited == null) return;
+    // The cubit may hold newer votes than [edited]; keep those.
+    postCubit.updatePost(postCubit.state.withEditFrom(edited));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Post updated'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _deletePost(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await confirmAndDeletePost(
+      context,
+      post: post,
+      feedBloc: context.read<FeedBloc>(),
+    );
+    if (!deleted || !context.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Post deleted'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    // Every feed has already dropped the post (see PostChangeBus).
+    if (context.canPop()) {
+      Navigator.pop(context);
+    } else {
+      context.go(HomeRoute().location);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
@@ -112,6 +207,14 @@ class PostDetailAppBar extends StatelessWidget {
             CommunitiesRoute(communityId: post.community.id).push(context);
           },
         ),
+        if (_isOwnPost(context)) ...[
+          const SizedBox(width: 4),
+          IconButton.filledTonal(
+            icon: const Icon(Icons.more_vert_rounded),
+            tooltip: 'Post options',
+            onPressed: () => _showOwnerOptions(context),
+          ),
+        ],
         const SizedBox(width: 8),
       ],
     );

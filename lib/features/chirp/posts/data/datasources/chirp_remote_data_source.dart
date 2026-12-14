@@ -324,6 +324,49 @@ class ChirpRemoteDataSource with DioErrorHandler, ConnectivityChecker {
     }
   }
 
+  Future<Either<Failure, PostApiDto>> editPost({
+    required int postId,
+    required String title,
+    required String content,
+    PollDraft? poll,
+  }) async {
+    try {
+      if (!await isConnectedToInternet()) {
+        return await handleNoConnection();
+      }
+
+      final res = await dioClient.dio.patch(
+        '/$servicePrefix/posts/$postId/edit/',
+        data: {
+          'title': title,
+          'content': content,
+          if (poll != null) 'poll': poll.toJson(),
+        },
+      );
+
+      if (res.statusCode == 200) {
+        final Map<String, dynamic> json = Map<String, dynamic>.from(res.data);
+        return right(PostApiDto.fromJson(json));
+      }
+
+      return left(
+        NetworkFailure(
+          message: "Unexpected response while editing post",
+          error: res.data,
+        ),
+      );
+    } on DioException catch (e) {
+      return handleDioError(e);
+    } catch (e) {
+      return left(
+        ServerFailure(
+          message: "An unexpected error occurred while editing post",
+          error: e,
+        ),
+      );
+    }
+  }
+
   Future<Either<Failure, Unit>> deletePostComment({
     required int commentId,
   }) async {
